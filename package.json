@@ -21,8 +21,8 @@
     "@wabot-dev/framework": "0.9.27"
   },
   "devDependencies": {
-    "tsup": "^8.4.0",
     "@swc/core": "^1.15.8",
-    "@types/ws": "^8.18.1"
+    "@types/ws": "^8.18.1",
+    "tsup": "^8.5.1"
   }
 }
