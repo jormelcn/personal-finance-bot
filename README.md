@@ -1,105 +1,113 @@
-# @wabot-dev/template
+# Personal Finance Bot
 
-Starter template for building chat bots with the [`@wabot-dev/framework`](https://www.npmjs.com/package/@wabot-dev/framework).
+Bot de Telegram para cuidar tus finanzas personales. Le envías la **foto de un
+recibo** y registra el gasto automáticamente; luego le preguntas **cuánto has
+gastado** esta semana, este mes o en cualquier rango de fechas y te responde.
 
-It ships with a working example bot — **Pixel**, a retro game librarian that helps the player manage their videogame backlog — so you can clone, run, and use it as a reference while building your own.
+Construido sobre [`@wabot-dev/framework`](https://www.npmjs.com/package/@wabot-dev/framework).
+El bot ("Finzo") lee los recibos con un modelo de IA con visión, así que no hay
+OCR que mantener: el modelo extrae comercio, fecha, total y categoría, y llama a
+una herramienta que guarda el gasto.
 
-## Requirements
+## Cómo funciona
 
-- Node.js **22** (see [.nvmrc](.nvmrc))
-- A PostgreSQL database (optional — the framework also has an in-memory store for local development)
-- Credentials for AI provider
+- **`FinanceChatController`** recibe los mensajes de Telegram (y del canal local
+  de terminal) y se los pasa al bot.
+- **`FinanceMindset`** define la personalidad, las instrucciones y los modelos
+  de IA. Cuando el mensaje trae una imagen, el framework usa el modelo `visionLlm`
+  automáticamente.
+- **`ExpenseModule`** expone las herramientas que la IA puede invocar:
+  `recordExpense`, `getExpensesSummary`, `getExpensesByDateRange`,
+  `listRecentExpenses` y `deleteExpense`.
+- **`ExpenseRepository`** + **`Expense`** guardan los gastos. Sin `DATABASE_URL`
+  se usan archivos JSON locales bajo `.wabot/`; con una URL de Postgres se usa la
+  base de datos.
 
-## Setup
+## Requisitos
 
-1. Install dependencies:
+- Node.js **22** (ver [.nvmrc](.nvmrc))
+- Un **token de bot de Telegram** (lo creas con [@BotFather](https://t.me/BotFather))
+- Una **API key de OpenRouter** (https://openrouter.ai) — da acceso al modelo con visión que lee los recibos
+
+## Configuración
+
+1. Instala dependencias:
 
    ```bash
    npm install
    ```
 
-2. Copy the env file and fill in the values:
+2. Copia el archivo de entorno y rellena los valores:
 
    ```bash
    cp .env.example .env
    ```
 
-   | Variable             | Description                                                                  |
-   | -------------------- | ---------------------------------------------------------------------------- |
-   | `DEBUG`              | Debug namespaces to enable (e.g. `wabot:*:error,wabot:*:warn,wabot:*:info`)  |
-   | `DATABASE_URL`       | PostgreSQL connection string (not use to use in-memory storage)          |
-   | `OPENROUTER_API_KEY` | API key for OpenRouter (used by the included Pixel example)                  |
-   | `OPENAI_API_KEY`     | API key for OpenAI                                                           |
-   | `ANTHROPIC_API_KEY`  | API key for Anthropic                                                        |
-   | `GOOGLE_API_KEY`     | API key for Google                                                           |
+   | Variable             | Descripción                                                    |
+   | -------------------- | -------------------------------------------------------------- |
+   | `OPENROUTER_API_KEY` | API key de OpenRouter (lectura de recibos + conversación)      |
+   | `TELEGRAM_BOT_TOKEN` | Token del bot, de @BotFather                                   |
+   | `DATABASE_URL`       | _(opcional)_ URL de Postgres. Vacío = almacenamiento en disco  |
+   | `DEBUG`              | Namespaces de logs a mostrar                                   |
 
-   Configure at least one AI provider key. The provider chosen in your mindset's `models()` (see [`PixelMindset`](src/pixel-bot/mindset/PixelMindset.ts)) determines which key is required — the included example uses `openrouter`, so `OPENROUTER_API_KEY` is enough to run it as-is.
+3. Crea tu bot de Telegram:
+   - Abre [@BotFather](https://t.me/BotFather), envía `/newbot` y sigue los pasos.
+   - Copia el token que te da y pégalo en `TELEGRAM_BOT_TOKEN`.
+
+## Ejecutar
+
+```bash
+npm run dev
+```
+
+Luego abre tu bot en Telegram, envíale la foto de un recibo y pregúntale
+"¿cuánto gasté este mes?".
+
+Para probar la lógica sin Telegram, usa el canal local de terminal en otra
+pestaña:
+
+```bash
+npm run cmd
+```
 
 ## Scripts
 
-| Script              | Description                                                                |
-| ------------------- | -------------------------------------------------------------------------- |
-| `npm run dev`       | Run the bot in development mode (TypeScript via `@yucacodes/ts`)           |
-| `npm run dev:watch` | Run in dev mode with file watching and preserved output                    |
-| `npm run cmd:channel` | Open a local command channel client to interact with controllers         |
-| `npm run build`     | Type-check and bundle to `./dist` with `tsup`                              |
-| `npm start`         | Run the built bundle (`./dist/run.js`)                                     |
-| `npm run tsc`       | Type-check only (no emit)                                                  |
-| `npm run fmt`       | Format the codebase with Prettier                                          |
-| `npm run test:unit` | Run unit tests matching `src/**/*.unit.test.ts`                            |
+| Script              | Descripción                                          |
+| ------------------- | ---------------------------------------------------- |
+| `npm run dev`       | Ejecuta el bot en modo desarrollo                    |
+| `npm run dev:watch` | Igual, recargando al guardar cambios                 |
+| `npm run cmd` | Cliente de terminal para chatear localmente        |
+| `npm run tsc`       | Verifica tipos (sin emitir)                          |
+| `npm run build`     | Empaqueta a `./dist`                                 |
+| `npm start`         | Ejecuta el bundle de producción                      |
+| `npm run fmt`       | Formatea el código con Prettier                      |
 
-## Project structure
+## Personalizar
+
+- **Moneda y categorías:** [`src/finance-bot/config/finance.ts`](src/finance-bot/config/finance.ts)
+  (`DEFAULT_CURRENCY`, `EXPENSE_CATEGORIES`).
+- **Personalidad y modelos de IA:** [`src/finance-bot/mindset/FinanceMindset.ts`](src/finance-bot/mindset/FinanceMindset.ts).
+- **Nuevas acciones (herramientas):** añade métodos con `@description` en
+  [`src/finance-bot/modules/ExpenseModule.ts`](src/finance-bot/modules/ExpenseModule.ts).
+
+> Nota: los periodos "hoy / esta semana / este mes" se calculan con la zona
+> horaria del servidor donde corre el bot.
+
+## Estructura
 
 ```
 src/
-├── _run_.ts                       # Entry point — calls framework `run()`
-├── _cmd_.ts                       # Entry point for the command-channel client
-└── pixel-bot/                     # Example bot
-    ├── PixelChatController.ts     # @chatController — receives messages
-    ├── config/
-    │   └── language.ts            # Shared constants (association type, default lang)
-    ├── mindset/
-    │   └── PixelMindset.ts        # @mindset — identity, context, skills, workflow
-    ├── models/
-    │   └── game/
-    │       ├── Game.ts                       # Entity definition
-    │       ├── GameRepository.ts             # CrudRepository + memory & pg extensions
-    │       └── IGameRepositoryExtensions.ts  # Custom query interface
-    └── modules/
-        ├── BacklogModule.ts       # Tools the LLM can call (add/start/finish/abandon games)
-        └── LanguageModule.ts      # Tool to set the conversation language
+├── _run_.ts                          # Punto de entrada — run()
+├── _cmd_.ts                          # Cliente del canal de terminal
+└── finance-bot/
+    ├── FinanceChatController.ts       # @chatController — Telegram + terminal
+    ├── config/finance.ts             # Moneda, usuario y categorías
+    ├── mindset/FinanceMindset.ts     # Personalidad, instrucciones y modelos
+    ├── modules/ExpenseModule.ts      # Herramientas que invoca la IA
+    └── models/expense/
+        ├── Expense.ts                # Entidad del gasto
+        └── ExpenseRepository.ts      # Repositorio + consultas
 ```
-
-### How the example fits together
-
-- **`PixelChatController`** receives each incoming message and forwards it to the `PixelMindset` bot, which replies through the same channel.
-- **`PixelMindset`** describes Pixel's persona (identity, context, skills, limits, workflow) and lists the LLM providers/models to try.
-- **`LanguageModule`** and **`BacklogModule`** expose decorated methods (`@description`, `@isString`, etc.) that the LLM can invoke as tools. Each one validates its input and updates state via the repository or the chat associations.
-- **`GameRepository`** is a `CrudRepository<Game>` with two query extensions — one in-memory (`@memoryExtension`) used when `DATABASE_URL` is empty, and one for PostgreSQL (`@pgExtension`) used otherwise.
-
-## Local persistence
-
-When running without a database, the framework writes state under `.wabot/` (see [.gitignore](.gitignore)):
-
-- `.wabot/in-memory/` — JSON files holding entities and chat history
-- `.wabot/cmd-channel/` — UNIX socket and metadata for the command-channel client
-
-## Docker
-
-A minimal [Dockerfile](Dockerfile) is included:
-
-```bash
-docker build -t my-bot .
-docker run --env-file .env -p 3000:3000 my-bot
-```
-
-## Building your own bot
-
-1. Replace (or add alongside) the `pixel-bot/` folder with your own module.
-2. Define your `@mindset` describing who the bot is and what it can do.
-3. Add `@mindsetModule` classes that expose the actions the LLM can call.
-4. Model persistent state with `Entity` + `CrudRepository`, and add a `@memoryExtension` and/or `@pgExtension` for any custom queries.
-5. Wire it up with a `@chatController` that injects the bot via `@chatBot(YourMindset)`.
 
 ## License
 
